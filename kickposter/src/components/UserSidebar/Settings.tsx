@@ -1,18 +1,20 @@
-import React, { useState } from "react";
+import React from "react";
 import "./Settings.css";
 
-const Settings: React.FC = () => {
-  const [feedname, setFeedname] = useState<string>("");
+type Props = {
+  feedName: string;
+  onFeedNameChange: (value: string) => void;
+};
 
-  const saveFeedName = (event: any) => {
-    setFeedname(event.target.value);
-    localStorage.setItem("feedname", feedname);
-  };
-
+const Settings: React.FC<Props> = ({ feedName, onFeedNameChange }) => {
   return (
     <div className="settings">
-      Give your feed a name!
-      <input value={feedname} onChange={saveFeedName} />
+      <label htmlFor="feed-name">Give your feed a name!</label>
+      <input
+        id="feed-name"
+        value={feedName}
+        onChange={(event) => onFeedNameChange(event.target.value)}
+      />
     </div>
   );
 };

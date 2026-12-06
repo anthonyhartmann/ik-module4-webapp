@@ -1,5 +1,6 @@
 import React from "react";
 import { User } from "../../types";
+import { getUsersBackend, setUsersBackend } from "../../utils";
 import "./LoginPage.css";
 
 interface LoginProps {
@@ -13,70 +14,57 @@ const LoginPage: React.FC<LoginProps> = (props: LoginProps) => {
 
   const [usernameInput, setUsernameInput] = React.useState<string>("");
   const [passwordInput, setPasswordInput] = React.useState<string>("");
+  const lastAttempts = React.useRef<Map<string, number>>(new Map());
 
-  // This could be used, somehow... Fun fact: the set function that comes with React state variables
-  // has to be used in order to update the variable, so just using set on a map won't update it properly.
-  const [timesSinceLastAttempt, setTimesSinceLastAttempt] = React.useState<
-    Map<string, number>
-  >(new Map());
-
-  function handleUsernameChange(event: {
-    target: { value: React.SetStateAction<string> };
-  }) {
+  function handleUsernameChange(event: React.ChangeEvent<HTMLInputElement>) {
     setUsernameInput(event.target.value);
   }
 
-  function handlePasswordChange(event: {
-    target: { value: React.SetStateAction<string> };
-  }) {
+  function handlePasswordChange(event: React.ChangeEvent<HTMLInputElement>) {
     setPasswordInput(event.target.value);
   }
 
-  function rateLimit(username: string) {
-    const minSlowdown = 5000;
-    const timeAtAttempt = Date.now();
-    const lastAttemptTime = timesSinceLastAttempt.get(username);
-    setTimesSinceLastAttempt(
-      new Map(timesSinceLastAttempt.set(username, timeAtAttempt))
-    );
-    return (
-      lastAttemptTime !== undefined &&
-      timeAtAttempt - lastAttemptTime < minSlowdown
-    );
-  }
-
-  function handleFormSubmit(event: { preventDefault: () => void }) {
+  function handleFormSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setUsernameError("");
     setPasswordError("");
-    if (usernameInput && rateLimit(usernameInput)) {
-      setUsernameError("You need to wait longer before trying again!");
+    const username = usernameInput.trim();
+    if (!username) {
+      setUsernameError("Username is missing!");
       return;
     }
 
-    if (!usernameInput) {
-      setUsernameError("Username is missing!");
+    const normalizedUsername = username.toLowerCase();
+    const now = Date.now();
+    const lastAttempt = lastAttempts.current.get(normalizedUsername);
+    lastAttempts.current.set(normalizedUsername, now);
+    if (lastAttempt !== undefined && now - lastAttempt < 5000) {
+      setUsernameError("You need to wait longer before trying again!");
       return;
-    } else if (!passwordInput) {
+    }
+    if (!passwordInput) {
       setPasswordError("Password is missing!");
       return;
     }
-    const users = localStorage.getItem("users");
-    const usersDeserialized: User[] = users ? JSON.parse(users!!) : [];
-    const dbUser: User | undefined = usersDeserialized.find((user) => {
-      return user.username == usernameInput;
-    });
+    const users = getUsersBackend();
+    const dbUser = users.find(
+      (user) => user.username.toLowerCase() === normalizedUsername
+    );
     if (!dbUser) {
       setUsernameError("Username doesn't exist!");
       return;
     }
-    if (dbUser.password == passwordInput) {
-      dbUser.loggedIn = true;
-      localStorage.setItem("users", JSON.stringify(usersDeserialized));
-      props.handleLogin(dbUser!!);
+    if (dbUser.password === passwordInput) {
+      const loggedInUser = { ...dbUser, loggedIn: true };
+      setUsersBackend(
+        users.map((user) => ({
+          ...user,
+          loggedIn: user.id === loggedInUser.id,
+        }))
+      );
+      props.handleLogin(loggedInUser);
     } else {
       setPasswordError("Password doesn't match!");
-      return;
     }
   }
 
@@ -88,25 +76,30 @@ const LoginPage: React.FC<LoginProps> = (props: LoginProps) => {
           <br />
           <input
             id="username-field"
+            autoComplete="username"
             value={usernameInput}
             onChange={handleUsernameChange}
           />
-          <span hidden={!usernameError}> {usernameError} </span>
+          {usernameError && <span role="alert">{usernameError}</span>}
         </div>
         <div>
           <label htmlFor="password-field">Password:</label>
           <br />
           <input
             id="password-field"
+            type="password"
+            autoComplete="current-password"
             value={passwordInput}
             onChange={handlePasswordChange}
           />
-          <span hidden={!passwordError}> {passwordError} </span>
+          {passwordError && <span role="alert">{passwordError}</span>}
         </div>
-        <button>login</button>
+        <button type="submit">Log in</button>
         <p>
           Not registered?{" "}
-          <button onClick={props.handleRegister}>Create an account</button>
+          <button type="button" onClick={props.handleRegister}>
+            Create an account
+          </button>
         </p>
       </form>
     </div>

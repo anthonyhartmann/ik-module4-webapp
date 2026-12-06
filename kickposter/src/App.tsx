@@ -1,45 +1,81 @@
 import "./App.css";
 import UserSidebar from "./components/UserSidebar/UserSidebar";
 import PostsContainer from "./components/PostsContainer/PostsContainer";
-import { getLoggedInUser, loadInitialData, startWebSocket } from "./utils";
-import { useState } from "react";
+import {
+  getLoggedInUser,
+  getPostsBackend,
+  getUsersBackend,
+  loadInitialData,
+  setUsersBackend,
+  startWebSocket,
+} from "./utils";
+import { useEffect, useState } from "react";
 import LoginPage from "./components/LoginPage/LoginPage";
 import SignUpPage from "./components/SignUpPage/SignUpPage";
-import { User } from "./types";
+import { Post, User } from "./types";
 
 function App() {
-  loadInitialData();
-  startWebSocket();
-  const currentUser: User | null = getLoggedInUser() ?? null;
-  const [user, setUser] = useState<User | null>(currentUser);
+  const [user, setUser] = useState<User | null>(() => {
+    loadInitialData();
+    return getLoggedInUser() ?? null;
+  });
   const [registering, setRegistering] = useState<boolean>(false);
+  const [posts, setPosts] = useState<Post[]>(getPostsBackend);
+  const [feedName, setFeedName] = useState(
+    () => localStorage.getItem("feedname") ?? ""
+  );
+
+  useEffect(() => startWebSocket(setPosts), []);
+
+  function handleFeedNameChange(value: string) {
+    localStorage.setItem("feedname", value);
+    setFeedName(value);
+  }
 
   function handleLogout() {
-    const users = localStorage.getItem("users");
-    const usersDeserialized: User[] = users ? JSON.parse(users!!) : [];
-    const dbUser: User | undefined = usersDeserialized.find(
-      (user) => user.id == currentUser?.id ?? false
-    );
-    if (dbUser) {
-      dbUser.loggedIn = false;
-      localStorage.setItem("users", JSON.stringify(usersDeserialized));
-      setUser(null);
+    if (user) {
+      const users = getUsersBackend();
+      const updatedUsers = users.map((storedUser) => ({
+        ...storedUser,
+        loggedIn: false,
+      }));
+      setUsersBackend(updatedUsers);
     }
+    setUser(null);
   }
 
   return (
     <div className="App-container">
       {registering && (
-        <SignUpPage exitRegistering={() => setRegistering(false)} />
+        <SignUpPage
+          onCancel={() => setRegistering(false)}
+          onRegister={(registeredUser) => {
+            setUser(registeredUser);
+            setRegistering(false);
+          }}
+        />
       )}
       {!user && !registering && (
         <LoginPage
-          handleLogin={(user: User) => setUser(user)}
+          handleLogin={setUser}
           handleRegister={() => setRegistering(true)}
         />
       )}
-      {user && <UserSidebar handleLogout={handleLogout} user={user} />}
-      {user && <PostsContainer />}
+      {user && (
+        <UserSidebar
+          handleLogout={handleLogout}
+          user={user}
+          feedName={feedName}
+          onFeedNameChange={handleFeedNameChange}
+        />
+      )}
+      {user && (
+        <PostsContainer
+          posts={posts}
+          setPosts={setPosts}
+          feedName={feedName}
+        />
+      )}
     </div>
   );
 }

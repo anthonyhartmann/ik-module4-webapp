@@ -1,12 +1,21 @@
 import React from "react";
 
-type Props = {
+type LikeProps = {
   count: number;
-  postId: number;
+  onLike: () => void;
 };
 
-const Likes: React.FC<Props> = (props) => {
-  return <span className="Likes">&#128157; {props.count}</span>;
+const Likes: React.FC<LikeProps> = (props) => {
+  return (
+    <button
+      className="Likes"
+      type="button"
+      aria-label={`Like, ${props.count} likes`}
+      onClick={props.onLike}
+    >
+      &#128157; {props.count}
+    </button>
+  );
 };
 
 export default Likes;
