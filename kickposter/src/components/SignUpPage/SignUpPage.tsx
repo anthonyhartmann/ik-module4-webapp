@@ -1,68 +1,92 @@
 import React from "react";
 import { User } from "../../types";
-import UserSidebar from "../UserSidebar/UserSidebar";
+import { getUsersBackend, setUsersBackend } from "../../utils";
 import "./SignUpPage.css";
 
 interface SignUpProps {
-  exitRegistering: () => void
+  onCancel: () => void;
+  onRegister: (user: User) => void;
 }
 
-const SignUpPage: React.FC<SignUpProps> = (props: SignUpProps) => {
+const SignUpPage: React.FC<SignUpProps> = (props) => {
+  const [passwordError, setPasswordError] = React.useState<string>("");
+  const [usernameError, setUsernameError] = React.useState<string>("");
+  const [usernameInput, setUsernameInput] = React.useState<string>("");
+  const [passwordInput, setPasswordInput] = React.useState<string>("");
 
-  const [passwordError, setPasswordError] = React.useState<string>("")
-  const [usernameError, setUsernameError] = React.useState<string>("")
+  function handleFormSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setUsernameError("");
+    setPasswordError("");
 
-  const [usernameInput, setUsernameInput] = React.useState<string>("")
-  const [passwordInput, setPasswordInput] = React.useState<string>("")
-
-  function handleUsernameChange(event: { target: { value: React.SetStateAction<string>; }; }) {
-    setUsernameInput(event.target.value)
-  }
-
-  function handlePasswordChange(event: { target: { value: React.SetStateAction<string>; }; }) {
-    setPasswordInput(event.target.value)
-  } 
-
-  function handleFormSubmit(event: { preventDefault: () => void; }) {
-    event.preventDefault()
-    setUsernameError("")
-    setPasswordError("")
-    if (!usernameInput) {
-      setUsernameError("Username is missing!")
-      return
-    } else if (!passwordInput) {
-      setPasswordError("Password is missing!")
-      return
+    const username = usernameInput.trim();
+    if (!username) {
+      setUsernameError("Username is missing!");
+      return;
+    }
+    if (!passwordInput) {
+      setPasswordError("Password is missing!");
+      return;
     }
 
-    /* TODO: should probably add some restriction to these passwords. */
-    
-    const users = localStorage.getItem("users")
-    const usersDeserialized: User[] = users ? JSON.parse(users!!) : []
-    usersDeserialized.push({
-      id: usersDeserialized.length,
-      username: usernameInput,
+    const users = getUsersBackend();
+    if (
+      users.some(
+        (user) => user.username.toLowerCase() === username.toLowerCase()
+      )
+    ) {
+      setUsernameError("That username is already taken!");
+      return;
+    }
+
+    const nextId =
+      users.reduce(
+        (maxId, existingUser) => Math.max(maxId, existingUser.id),
+        -1
+      ) + 1;
+    const user: User = {
+      id: nextId,
+      username,
       password: passwordInput,
-      loggedIn: true
-    })
-    localStorage.setItem("users", JSON.stringify(usersDeserialized))
-    props.exitRegistering()
+      loggedIn: true,
+    };
+    setUsersBackend([
+      ...users.map((existingUser) => ({ ...existingUser, loggedIn: false })),
+      user,
+    ]);
+    props.onRegister(user);
   }
 
   return (
     <div className="SignUp-page">
       <form onSubmit={handleFormSubmit}>
         <div>
-          <label htmlFor="username-field">Username:</label><br/>
-          <input id="username-field" value={usernameInput} onChange={handleUsernameChange}/>
-          <span hidden={!usernameError}> {usernameError} </span>
+          <label htmlFor="signup-username-field">Username:</label>
+          <br />
+          <input
+            id="signup-username-field"
+            autoComplete="username"
+            value={usernameInput}
+            onChange={(event) => setUsernameInput(event.target.value)}
+          />
+          {usernameError && <span role="alert">{usernameError}</span>}
         </div>
         <div>
-          <label htmlFor="password-field">Password:</label><br/>
-          <input id="password-field" value={passwordInput} onChange={handlePasswordChange}/>
-          <span hidden={!passwordError}> {passwordError} </span>
+          <label htmlFor="signup-password-field">Password:</label>
+          <br />
+          <input
+            id="signup-password-field"
+            type="password"
+            autoComplete="new-password"
+            value={passwordInput}
+            onChange={(event) => setPasswordInput(event.target.value)}
+          />
+          {passwordError && <span role="alert">{passwordError}</span>}
         </div>
-        <button>Sign Up</button>
+        <button type="submit">Sign up</button>
+        <button type="button" onClick={props.onCancel}>
+          Cancel
+        </button>
       </form>
     </div>
   );

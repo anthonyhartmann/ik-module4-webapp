@@ -1,10 +1,11 @@
 import React from "react";
 import "./Settings.css";
+import DriveExaminer from "./DriveExaminer/DriveExaminer";
 
 const Settings: React.FC = () => {
   return (
     <div className="settings">
-      {/* Settings example! Gotta find a way to take in a feed name and put it into local storage. */}
+      <DriveExaminer />
     </div>
   );
 };
